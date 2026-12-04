@@ -7,6 +7,21 @@ the version being released.
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-04
+
+### Security
+
+- Upgrade `ws` to 8.23.0 in the Edge provider. Earlier 8.x releases let a peer that sends
+  Ping frames while it stops reading make the process buffer automatic Pong replies until it
+  runs out of memory (GHSA-37g9-w4hg-h9qr). edgeTTS only connects to Microsoft's endpoint as
+  a client, but the fix limits pending Pongs on that connection as well.
+- Upgrade `cross-spawn` to 7.1.2 in the development toolchain, fixing command and argument
+  injection when batch files are spawned on Windows (GHSA-w3gc-668g-rf8f,
+  GHSA-m6qr-m48x-3xhh). The production image does not contain it.
+- Raise the TypeScript ESLint `minimatch` override to 11.0.8, which removes the quadratic
+  pattern compile time of 11.0.0 to 11.0.6 (GHSA-cf2h-pxjq-68xw). Development only.
+- Update the pinned CodeQL actions to 4.39.5.
+
 ## [1.0.4] - 2026-11-26
 
 ### Added
@@ -500,7 +515,9 @@ the version being released.
 - First release: an OpenAI-compatible speech API, Edge voice discovery, prosody controls, the
   browser workbench and a container image.
 
-[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.4...v1.0.5
+[1.0.4]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.0...v1.0.1
