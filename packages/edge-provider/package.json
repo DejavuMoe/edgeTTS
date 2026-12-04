@@ -1,6 +1,6 @@
 {
   "name": "@edgetts/edge-provider",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -23,7 +23,7 @@
   "dependencies": {
     "@edgetts/tts-core": "workspace:*",
     "https-proxy-agent": "9.1.0",
-    "ws": "8.21.3"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@types/node": "^24.13.6",
