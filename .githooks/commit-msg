@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+
+required='Co-Authored-By: Codex with DeepSeek v4.1 Flash (1M context) <noreply@openai.com>'
+
+if git rev-parse --verify -q MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+
+comment=$(git config --get core.commentString || git config --get core.commentChar || printf '#')
+[ "$comment" != auto ] || comment='#'
+
+if awk -v required="$required" -v comment="$comment" '
+  {
+    sub(/\r$/, "")
+    if ($0 == comment " ------------------------ >8 ------------------------") exit
+    if (index($0, comment) == 1) next
+    if ($0 ~ /^[[:space:]]*$/) {
+      in_block = 0
+      next
+    }
+    if (blocks == 0 && $0 ~ /^(Merge |fixup! |squash! |amend! )/) {
+      exempt = 1
+      exit
+    }
+    if (!in_block) {
+      blocks++
+      in_block = 1
+      invalid = 0
+      previous = ""
+    }
+    if ($0 ~ /^(🤖[[:space:]]+)?Generated with([[:space:]:]|$)/) next
+
+    if ($0 ~ /^[[:alnum:]-]+[[:space:]]*:/) {
+      previous = tolower($0)
+      if (previous ~ /^co-authored-by[[:space:]]*:/) {
+        coauthors++
+        if ($0 == required) exact_block = blocks
+      }
+    } else if ($0 !~ /^[[:space:]]/ || previous == "" ||
+               previous ~ /^co-authored-by[[:space:]]*:/) {
+      invalid = 1
+    }
+  }
+  END {
+    exit !(exempt || (blocks > 1 && !invalid && coauthors == 1 && exact_block == blocks))
+  }
+' "$1"; then
+  exit 0
+fi
+
+cat >&2 <<EOF
+commit-msg: End the commit message with a trailer block containing exactly one line matching:
+
+  $required
+
+Remove any incorrect or duplicate Co-Authored-By lines. Leave a blank line
+between the preceding text and the trailer block, then add the exact line
+above or let Git insert it:
+
+  git commit --trailer "$required"
+EOF
+exit 1
