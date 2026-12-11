@@ -20,6 +20,9 @@ export interface SynthesisOptions {
   readonly onTakeReady?: (audio: Blob, result: CompletedResultMeta) => void;
 }
 
+/** What a synthesis the user cancelled reports, said calmly rather than as an error. */
+export const CANCELLED_MESSAGE: MessageKey = "已取消生成";
+
 const HTTP_ERROR_MESSAGES: Readonly<Record<number, MessageKey>> = {
   400: "输入参数有误",
   401: "API Key 已失效或未提供，请重新验证",
@@ -153,7 +156,7 @@ export function useSynthesis({ getApiKey, onUnauthorized, onTakeReady }: Synthes
         return;
       }
       const aborted = err instanceof Error && err.name === "AbortError";
-      dispatch({ type: "rejected", error: aborted ? "已取消生成" : "网络请求失败" });
+      dispatch({ type: "rejected", error: aborted ? CANCELLED_MESSAGE : "网络请求失败" });
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
@@ -194,7 +197,7 @@ export function useSynthesis({ getApiKey, onUnauthorized, onTakeReady }: Synthes
       abortControllerRef.current = null;
     }
     streamControllerRef.current?.cancel();
-    dispatch({ type: "aborted", error: "已取消生成" });
+    dispatch({ type: "aborted", error: CANCELLED_MESSAGE });
   }, []);
 
   // Global Escape shortcut to cancel active synthesis

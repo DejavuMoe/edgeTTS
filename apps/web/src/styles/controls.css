@@ -45,15 +45,6 @@
   color: var(--ink-3);
 }
 
-.btn-danger {
-  background: var(--danger);
-  color: var(--danger-ink);
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 86%, var(--ink));
-}
-
 .btn-secondary {
   border-color: var(--rule-strong);
   background: transparent;
@@ -91,6 +82,12 @@
 .btn-text:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
+}
+
+/* The way back, offered where the action was just taken: same place, now in full ink. */
+.btn-text.is-undo {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Inputs ----------------------------------------------------------------- */
@@ -177,11 +174,13 @@
   transform: rotate(180deg);
 }
 
+/* The corner is the options' radius plus the 4px inset, so the two curves stay concentric. */
 .ui-select-menu {
   padding: 4px;
   overflow-y: auto;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: calc(var(--radius-s) + 4px);
+  overscroll-behavior: contain;
   background: var(--sheet);
   box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
   scrollbar-width: thin;
@@ -430,7 +429,30 @@
 }
 
 .ui-slider-track-wrap {
+  position: relative;
   display: flex;
+}
+
+/*
+ * The default value, ticked on the track: where the reset button returns to, and where a drag
+ * passing through it is felt on phones. Under the thumb's centre, which travels 7px in from
+ * either end of the track.
+ */
+.ui-slider-default-mark {
+  position: absolute;
+  top: 50%;
+  left: calc(7px + (100% - 14px) * var(--mark));
+  width: 2px;
+  height: 8px;
+  margin: -4px 0 0 -1px;
+  border-radius: 1px;
+  background: var(--ink-3);
+  pointer-events: none;
+}
+
+/* Over the mark, so the thumb hides it at the default and every press reaches the input. */
+.ui-slider-track-wrap .control-slider {
+  position: relative;
 }
 
 .control-slider {
@@ -658,13 +680,14 @@
   outline-offset: 4px;
 }
 
-.has-waveform {
-  animation: waveform-in 240ms ease-out;
+/* The take's shape draws in from its start, the way it will play. */
+.has-waveform .waveform-rest {
+  animation: waveform-sweep 520ms cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
-@keyframes waveform-in {
+@keyframes waveform-sweep {
   from {
-    opacity: 0;
+    clip-path: inset(0 100% 0 0);
   }
 }
 
@@ -685,4 +708,59 @@
 .btn-download:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
+}
+
+/*
+ * Touch. A fingertip covers far more than a pointer's hotspot, so every control answers across
+ * about 44px: small ones reach past their drawn edge without moving the layout, and rows, fields
+ * and the slider grow to it.
+ */
+@media (pointer: coarse) {
+  .btn-text,
+  .btn-reset,
+  .ui-audio-btn,
+  .ui-checkbox-label,
+  .btn-download {
+    position: relative;
+  }
+
+  .btn-text::after,
+  .btn-reset::after,
+  .ui-audio-btn::after,
+  .ui-checkbox-label::after,
+  .btn-download::after {
+    position: absolute;
+    inset: -6px -2px;
+    content: "";
+  }
+
+  .btn-reset::after {
+    inset: -11px;
+  }
+
+  .ui-checkbox-label::after {
+    inset: -8px -4px;
+  }
+
+  .btn-download::after {
+    inset: -4px -2px;
+  }
+
+  .control-input,
+  .control-select {
+    min-height: 44px;
+  }
+
+  .segmented-option {
+    min-height: 40px;
+    line-height: 38px;
+  }
+
+  .ui-select-option {
+    min-height: 44px;
+  }
+
+  .control-slider {
+    height: 32px;
+  }
 }

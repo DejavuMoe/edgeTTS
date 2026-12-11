@@ -11,13 +11,23 @@ import {
 import { shortVoiceName } from "../lib/voice-names.js";
 import { AudioPlayer } from "../ui/index.js";
 import type { RefObject } from "react";
+import type { MessageKey } from "../i18n.js";
 import { RecentTakes } from "./RecentTakes.js";
 import type { RecentTake } from "./useRecentTakes.js";
 import type { SidePlayer } from "./useSidePlayer.js";
-import type { useSynthesis } from "./useSynthesis.js";
+import { CANCELLED_MESSAGE, type useSynthesis } from "./useSynthesis.js";
 
 /** Bars of the "voice forming" animation shown until the first audio arrives. */
 const LIVE_BARS = 160;
+
+/**
+ * Failures that the same request would meet again: the input was rejected, or the key, whose
+ * card already asks for a new one. Anything else may well work a moment later.
+ */
+const NOT_RETRYABLE: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  "输入参数有误",
+  "API Key 已失效或未提供，请重新验证",
+]);
 
 export interface ResultPanelProps {
   readonly synthesis: ReturnType<typeof useSynthesis>;
@@ -27,6 +37,8 @@ export interface ResultPanelProps {
   readonly takes?: readonly RecentTake[];
   /** Plays the earlier takes beside the current one. */
   readonly sidePlayer?: SidePlayer;
+  /** Synthesizes again with the current text and settings, offered after a failure or cancel. */
+  readonly onRetry?: (() => void) | undefined;
 }
 
 /**
@@ -39,6 +51,7 @@ export function ResultPanel({
   playButtonRef,
   takes = [],
   sidePlayer,
+  onRetry,
 }: ResultPanelProps) {
   const { locale, t } = useI18n();
   const { isGenerating, telemetry, error, audioSrc, downloadUrl, completedResult } = synthesis;
@@ -51,8 +64,11 @@ export function ResultPanel({
   const progressText = telemetry && formatGeneratingProgressText(telemetry, locale);
   // The status line announces itself only when the stage changes; nothing marks the end of a
   // synthesis there, because the line goes away. This region is always present, so a finished
-  // take is announced: cancellation and failure already are, by their alerts.
+  // take is announced: cancellation and failure already are, by their own notices.
   const announcement = !isGenerating && completedResult && !error ? t("合成完成，可以播放") : "";
+  // A cancel is the user's own doing: said calmly, not raised as an error.
+  const cancelled = error === CANCELLED_MESSAGE;
+  const retry = error && onRetry && !NOT_RETRYABLE.has(error) ? onRetry : undefined;
   // The current take is the player's; the list holds the ones before it.
   const earlierTakes = sidePlayer ? takes.filter((take) => take.result !== completedResult) : [];
   const hasContent = isGenerating || error !== null || audioSrc !== null || earlierTakes.length > 0;
@@ -94,9 +110,26 @@ export function ResultPanel({
             </div>
           )}
 
-          {error && (
-            <div className="inline-alert generation-error" role="alert">
-              {t(error)}
+          {/* The message alone is the live region: the way to try again is not read out with it. */}
+          {error && cancelled && (
+            <div className="result-notice">
+              <span role="status">{t(error)}</span>
+              {retry && (
+                <button type="button" className="btn-text" onClick={retry}>
+                  {t("重新合成")}
+                </button>
+              )}
+            </div>
+          )}
+
+          {error && !cancelled && (
+            <div className="inline-alert generation-error">
+              <span role="alert">{t(error)}</span>
+              {retry && (
+                <button type="button" className="btn-text inline-alert-action" onClick={retry}>
+                  {t("重试")}
+                </button>
+              )}
             </div>
           )}
 

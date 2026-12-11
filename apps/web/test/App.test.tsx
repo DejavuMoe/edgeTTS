@@ -469,8 +469,10 @@ describe("EdgeTTS Web Workbench", () => {
       const cancelBtn = await screen.findByRole("button", { name: /取消/i });
       await user.click(cancelBtn);
 
-      const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toContain("已取消生成");
+      // A cancel is the user's own doing: announced politely, never raised as an error.
+      const notice = await screen.findByText("已取消生成");
+      expect(notice.getAttribute("role")).toBe("status");
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("handles rapid restart: cancelling A and immediately starting B ensures B ownership and leaves B cancellable", async () => {
@@ -538,8 +540,9 @@ describe("EdgeTTS Web Workbench", () => {
       await user.click(screen.getByRole("button", { name: /取消/i }));
       expect(abortSignalB?.aborted).toBe(true);
 
-      const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toContain("已取消生成");
+      const notice = await screen.findByText("已取消生成");
+      expect(notice.getAttribute("role")).toBe("status");
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("prevents stale success: late settling of cancelled request A does not overwrite B result", async () => {
@@ -1626,8 +1629,26 @@ describe("EdgeTTS Web Workbench", () => {
       // Selected voice is NOT reset
       expect(select.getAttribute("data-value")).toBe("en-US-JennyNeural");
 
-      // Button is disabled again
-      expect(resetBtn.disabled).toBe(true);
+      // No confirmation before it, a way back after it: the same button now undoes the reset.
+      expect(screen.queryByRole("button", { name: /恢复默认参数/i })).toBeNull();
+      expect(screen.getByText("已恢复默认参数，可撤销。")).toBeDefined();
+      await user.click(screen.getByRole("button", { name: "撤销恢复默认" }));
+
+      expect(screen.getByLabelText(/音质/i).getAttribute("data-value")).toBe("high");
+      expect((screen.getByLabelText(/^语速/i) as HTMLInputElement).value).toBe("1.5");
+      expect((screen.getByLabelText(/^音调/i) as HTMLInputElement).value).toBe("4");
+      expect((screen.getByLabelText(/^音量/i) as HTMLInputElement).value).toBe("0.5");
+      expect(select.getAttribute("data-value")).toBe("en-US-JennyNeural");
+
+      // Reset again, then change a value: that change ends the undo, and back at the defaults
+      // there is nothing to reset, so the button is disabled again.
+      await user.click(screen.getByRole("button", { name: /恢复默认参数/i }));
+      fireEvent.change(screen.getByLabelText(/^语速/i), { target: { value: "1.25" } });
+      expect(screen.queryByRole("button", { name: "撤销恢复默认" })).toBeNull();
+      const again = screen.getByRole("button", { name: /恢复默认参数/i }) as HTMLButtonElement;
+      expect(again.disabled).toBe(false);
+      fireEvent.change(screen.getByLabelText(/^语速/i), { target: { value: "1" } });
+      expect(again.disabled).toBe(true);
     });
   });
 
@@ -2547,7 +2568,7 @@ describe("EdgeTTS Web Workbench", () => {
       }).not.toThrow();
     });
 
-    it("safe clear text requires themed confirmation, clears input on confirm, preserves on cancel, and leaves completed audio intact", async () => {
+    it("clears text at once with an undo in its place, never a confirmation, and leaves completed audio intact", async () => {
       const confirmSpy = vi.spyOn(window, "confirm");
       try {
         const user = userEvent.setup();
@@ -2561,34 +2582,39 @@ describe("EdgeTTS Web Workbench", () => {
         await user.type(textarea, "Text to clear");
         expect(clearBtn.hasAttribute("disabled")).toBe(false);
 
-        // jsdom does not implement dialog's modal methods; browser QA covers focus and Escape.
-        const dialog = document.querySelector("dialog")!;
-        dialog.showModal = () => {
-          dialog.open = true;
-        };
-        dialog.close = () => {
-          dialog.open = false;
-        };
-
-        // 1. User cancels confirmation
-        await user.click(clearBtn);
-        expect(screen.getByRole("dialog", { name: "清空当前文本" })).toBeDefined();
-        expect(screen.getByText("确定清空当前文本吗？此操作无法撤销。")).toBeDefined();
-        await user.click(screen.getByRole("button", { name: "取消" }));
-        expect(dialog.open).toBe(false);
-        expect(confirmSpy).not.toHaveBeenCalled();
-        expect(textarea.value).toBe("Text to clear");
-
-        // 2. Generate audio to verify clear doesn't destroy completed result
+        // 1. Generate audio to verify clear doesn't destroy completed result
         await user.click(screen.getByRole("button", { name: /合成语音/i }));
         await screen.findByLabelText(/语音合成播放器/i);
 
-        // 3. User confirms clear
+        // 2. Clearing acts at once: no dialog first, no browser confirm.
         await user.click(clearBtn);
-        await user.click(screen.getByRole("button", { name: "确认清空" }));
-        expect(dialog.open).toBe(false);
         expect(textarea.value).toBe("");
-        expect(clearBtn.hasAttribute("disabled")).toBe(true);
+        expect(document.querySelector("dialog[open]")).toBeNull();
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(screen.getByText("已清空文本，可撤销。")).toBeDefined();
+
+        // 3. The same button, in the same place, now brings the text back.
+        expect(screen.getByRole("button", { name: "撤销清空" })).toBe(clearBtn);
+        await user.click(clearBtn);
+        expect(textarea.value).toBe("Text to clear");
+        expect(screen.getByRole("button", { name: /清空当前文本/i })).toBe(clearBtn);
+        expect(screen.queryByText("已清空文本，可撤销。")).toBeNull();
+
+        // 4. Ctrl+Z in the editor undoes a clear too.
+        await user.click(clearBtn);
+        expect(textarea.value).toBe("");
+        textarea.focus();
+        await user.keyboard("{Control>}z{/Control}");
+        expect(textarea.value).toBe("Text to clear");
+
+        // 5. Typing after a clear ends the undo: the button clears again.
+        await user.click(clearBtn);
+        await user.type(textarea, "New");
+        expect(textarea.value).toBe("New");
+        expect(screen.queryByRole("button", { name: "撤销清空" })).toBeNull();
+        expect(screen.getByRole("button", { name: /清空当前文本/i }).hasAttribute("disabled")).toBe(
+          false,
+        );
 
         // Audio player and metadata remain intact
         expect(screen.getByRole("link", { name: /下载合成音频/i })).toBeDefined();
@@ -3130,7 +3156,10 @@ describe("EdgeTTS Web Workbench", () => {
       // Enter text so clear and generate buttons become enabled
       fireEvent.change(textarea, { target: { value: "可访问性导航测试" } });
 
-      // Language switch is the first control in the page header, the repository link the last.
+      // The command palette and the language switch lead the page header, the repository link
+      // ends it.
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "命令面板" }));
       await user.tab();
       expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "界面语言" }));
       await user.tab();
@@ -3233,7 +3262,10 @@ describe("EdgeTTS Web Workbench", () => {
 
       const textarea = screen.getByLabelText(/文本内容/i);
 
-      // Header language switch and repository link precede the editor controls.
+      // The header's command palette, language switch and repository link precede the editor
+      // controls.
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "命令面板" }));
       await user.tab();
       expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "界面语言" }));
       await user.tab();
@@ -3359,7 +3391,11 @@ describe("EdgeTTS Web Workbench", () => {
     it("synthesizes on Ctrl+Enter from controls outside the text, not from fields that keep Enter", async () => {
       const speech = holdSpeech();
       await renderWithText();
-      const dialogButton = document.querySelector("dialog button")!;
+      // Any dialog keeps Enter for its own controls.
+      const dialog = document.createElement("dialog");
+      const dialogButton = document.createElement("button");
+      dialog.append(dialogButton);
+      document.body.append(dialog);
       const keepers = [
         screen.getByLabelText(/搜索声音/i),
         screen.getByRole("link", { name: "在 GitHub 查看源代码" }),
@@ -3369,6 +3405,7 @@ describe("EdgeTTS Web Workbench", () => {
         fireEvent.keyDown(element, { key: "Enter", ctrlKey: true });
         fireEvent.keyDown(element, { key: "Enter", metaKey: true });
       }
+      dialog.remove();
       expect(speech.calls()).toBe(0);
 
       // A slider, a voice in the list and a plain button all hand the keys to synthesis.
@@ -3434,7 +3471,9 @@ describe("EdgeTTS Web Workbench", () => {
       fireEvent.click(screen.getByRole("button", { name: "合成语音" }));
       fireEvent.click(await screen.findByRole("button", { name: "取消合成" }));
 
-      expect((await screen.findByRole("alert")).textContent).toBe("已取消生成");
+      const notice = await screen.findByText("已取消生成");
+      expect(notice.getAttribute("role")).toBe("status");
+      expect(screen.queryByRole("alert")).toBeNull();
       expect(announcer().textContent).toBe("");
     });
   });

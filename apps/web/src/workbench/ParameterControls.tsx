@@ -1,11 +1,14 @@
 import { useId, useMemo } from "react";
 import { useI18n } from "../i18n.js";
+import { DEFAULT_WORKBENCH_PREFERENCES } from "../lib/preferences.js";
 import { SegmentedControl, Slider } from "../ui/index.js";
 import type { Quality, useSynthesisParameters } from "./useSynthesisParameters.js";
 
 export interface ParameterControlsProps {
   readonly parameters: ReturnType<typeof useSynthesisParameters>;
 }
+
+const DEFAULTS = DEFAULT_WORKBENCH_PREFERENCES;
 
 /**
  * Quality, speed, pitch and volume for the next synthesis. They stay usable while one runs:
@@ -17,7 +20,7 @@ export function ParameterControls({ parameters }: ParameterControlsProps) {
   const speedSliderId = useId();
   const pitchSliderId = useId();
   const volumeSliderId = useId();
-  const { quality, speed, pitchSemitones, volume } = parameters;
+  const { quality, speed, pitchSemitones, volume, canUndoReset } = parameters;
 
   const qualityOptions = useMemo(
     () =>
@@ -34,15 +37,19 @@ export function ParameterControls({ parameters }: ParameterControlsProps) {
         <h2 id={titleId} className="section-title">
           {t("表达")}
         </h2>
+        {/* After a reset the same button offers it back, until a setting changes again. */}
         <button
           type="button"
-          className="btn-text btn-reset-params"
-          onClick={parameters.resetAll}
-          disabled={parameters.isAllDefault}
-          aria-label={t("恢复默认参数")}
+          className={`btn-text btn-reset-params ${canUndoReset ? "is-undo" : ""}`}
+          onClick={canUndoReset ? parameters.undoReset : parameters.resetAll}
+          disabled={!canUndoReset && parameters.isAllDefault}
+          aria-label={canUndoReset ? t("撤销恢复默认") : t("恢复默认参数")}
         >
-          {t("恢复默认")}
+          {canUndoReset ? t("撤销") : t("恢复默认")}
         </button>
+        <span className="visually-hidden" role="status">
+          {canUndoReset ? t("已恢复默认参数，可撤销。") : ""}
+        </span>
       </div>
 
       <div className="delivery-row">
@@ -66,8 +73,7 @@ export function ParameterControls({ parameters }: ParameterControlsProps) {
         max={2.0}
         step={0.05}
         onChange={parameters.setSpeed}
-        onReset={() => parameters.setSpeed(1.0)}
-        isDefault={speed === 1.0}
+        defaultValue={DEFAULTS.speed}
         resetAriaLabel={t("重置语速")}
       />
 
@@ -82,8 +88,7 @@ export function ParameterControls({ parameters }: ParameterControlsProps) {
         max={12}
         step={1}
         onChange={parameters.setPitchSemitones}
-        onReset={() => parameters.setPitchSemitones(0)}
-        isDefault={pitchSemitones === 0}
+        defaultValue={DEFAULTS.pitchSemitones}
         resetAriaLabel={t("重置音调")}
       />
 
@@ -96,8 +101,7 @@ export function ParameterControls({ parameters }: ParameterControlsProps) {
         max={1.0}
         step={0.05}
         onChange={parameters.setVolume}
-        onReset={() => parameters.setVolume(1.0)}
-        isDefault={volume === 1.0}
+        defaultValue={DEFAULTS.volume}
         resetAriaLabel={t("重置音量")}
       />
     </section>

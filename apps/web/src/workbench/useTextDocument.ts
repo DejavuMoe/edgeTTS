@@ -4,23 +4,25 @@ import type { MessageKey } from "../i18n.js";
 import { readImportedTextFile } from "../lib/text-import.js";
 import { countLines } from "../lib/text-stats.js";
 
-/** An import that replaced text, kept in memory so the replacement can be undone. */
-export interface ReplacedImport {
-  readonly fileName: string;
-  readonly previousText: string;
-}
+/**
+ * A change that replaced the whole text at once, kept in memory so it can be undone: an import
+ * over existing text, or clearing it. Clearing needs no confirmation because it can be undone.
+ */
+export type UndoableChange =
+  | { readonly kind: "import"; readonly fileName: string; readonly previousText: string }
+  | { readonly kind: "clear"; readonly previousText: string };
 
 /**
  * The text to synthesize, its statistics and local TXT import. Editing, clearing or
  * unmounting invalidates a pending import so a slow file read never overwrites newer text.
- * An import that replaces text can be undone until the text is next edited. The text never
- * leaves memory; while there is any, leaving the page asks for confirmation first.
+ * An import that replaces text, and clearing, can be undone until the text is next edited.
+ * The text never leaves memory; while there is any, leaving the page asks for confirmation.
  */
 export function useTextDocument() {
   const [text, setText] = useState<string>("");
   const [importError, setImportError] = useState<MessageKey | null>(null);
   const [isImporting, setIsImporting] = useState(false);
-  const [replacedImport, setReplacedImport] = useState<ReplacedImport | null>(null);
+  const [undoable, setUndoable] = useState<UndoableChange | null>(null);
   const importGenerationIdRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(false);
 
@@ -52,7 +54,8 @@ export function useTextDocument() {
     ++importGenerationIdRef.current;
     setIsImporting(false);
     setText(value);
-    setReplacedImport(null);
+    // An undo after an edit would discard the edit, so editing ends it.
+    setUndoable(null);
     if (importError) {
       setImportError(null);
     }
@@ -73,9 +76,9 @@ export function useTextDocument() {
     if (result.success) {
       setText(result.text);
       setImportError(null);
-      setReplacedImport(
+      setUndoable(
         previousText.trim().length > 0 && previousText !== result.text
-          ? { fileName: file.name, previousText }
+          ? { kind: "import", fileName: file.name, previousText }
           : null,
       );
     } else {
@@ -83,36 +86,37 @@ export function useTextDocument() {
     }
   };
 
-  /** Puts back the text the last import replaced. */
-  const undoImport = (): void => {
-    if (!replacedImport) return;
+  /** Puts back the text the last import or clear replaced. */
+  const undo = (): void => {
+    if (!undoable) return;
     ++importGenerationIdRef.current;
     setIsImporting(false);
-    setText(replacedImport.previousText);
+    setText(undoable.previousText);
     setImportError(null);
-    setReplacedImport(null);
+    setUndoable(null);
   };
 
+  /** Empties the text at once; the cleared text can be put back with `undo`. */
   const clear = (): void => {
     ++importGenerationIdRef.current;
     setIsImporting(false);
     setText("");
     setImportError(null);
-    setReplacedImport(null);
+    setUndoable(text.length > 0 ? { kind: "clear", previousText: text } : null);
   };
 
   return {
     text,
     importError,
     isImporting,
-    replacedImport,
+    undoable,
     codePointCount,
     lineCount,
     isOverLimit: codePointCount > MAX_NATIVE_INPUT_CODE_POINTS,
     isEmpty: !hasText,
     edit,
     importFile,
-    undoImport,
+    undo,
     clear,
   };
 }

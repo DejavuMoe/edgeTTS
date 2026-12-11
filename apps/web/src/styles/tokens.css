@@ -40,6 +40,12 @@
     "Noto Sans CJK SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
 
+  /*
+   * How long a wait must last before it is worth showing: a catalog, a preview or a status that
+   * arrives sooner never flashes a placeholder first.
+   */
+  --reveal-delay: 240ms;
+
   --header-height: 52px;
   --inspector-width: 360px;
   /* Keeps the manuscript at a readable measure on wide screens. */
