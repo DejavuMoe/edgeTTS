@@ -7,6 +7,16 @@ the version being released.
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-11
+
+### Security
+
+- Upgrade `minimatch` to 11.0.10 in the production image and the development toolchain.
+  Releases 11.0.6 to 11.0.9 let an options object with a `__proto__` key poison the shared
+  matcher cache, changing how later calls match the same pattern, for example by ignoring case
+  (GHSA-3924-r96c-gp9w). The image contains it only through `@fastify/static`, which edgeTTS
+  configures for wildcard serving, so its `glob` and `minimatch` are loaded but never called.
+
 ## [1.0.6] - 2026-12-11
 
 ### Added
@@ -578,7 +588,8 @@ the version being released.
 - First release: an OpenAI-compatible speech API, Edge voice discovery, prosody controls, the
   browser workbench and a container image.
 
-[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.7...HEAD
+[1.0.7]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.3...v1.0.4
