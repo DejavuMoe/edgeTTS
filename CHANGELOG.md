@@ -7,6 +7,8 @@ the version being released.
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-11
+
 ### Added
 
 - Open a command palette with Ctrl+K (⌘K on macOS) or the search button in the header. It
@@ -62,6 +64,11 @@ the version being released.
 - Make the corner radii of nested surfaces concentric.
 - Keep paragraphs from ending on a single word where the browser supports it.
 - Have the text editor follow the writing direction of right-to-left text.
+
+### Maintenance
+
+- Add a `commit-msg` hook in `.githooks` that checks the co-author trailer of each commit.
+  Enable it with `git config core.hooksPath .githooks`.
 
 ## [1.0.5] - 2026-12-04
 
@@ -571,7 +578,8 @@ the version being released.
 - First release: an OpenAI-compatible speech API, Edge voice discovery, prosody controls, the
   browser workbench and a container image.
 
-[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.6...HEAD
+[1.0.6]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.2...v1.0.3
