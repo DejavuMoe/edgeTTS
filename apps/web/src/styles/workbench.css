@@ -90,6 +90,51 @@
   animation: pulse 1.4s ease-in-out infinite;
 }
 
+/* No network: an empty ring, not a colour alone, beside the word that says so. */
+.api-status[data-state="offline"] .status-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+
+/* The first check usually answers at once; "connecting" shows only if it does not. */
+.api-status[data-state="loading"] {
+  animation: reveal-later 160ms ease-out var(--reveal-delay) backwards;
+}
+
+/*
+ * The command palette's door, drawn as the search box it opens with the shortcut that opens it
+ * from anywhere: what it is and the faster way to it, in one glance.
+ */
+.header-command {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.header-command svg {
+  flex: none;
+}
+
+.header-command:hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
+  color: var(--ink-2);
+}
+
+.header-command:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* A quiet control sized to its label; hover tints it like every other button. */
 .language-control .control-select {
   width: auto;
@@ -167,12 +212,33 @@
 }
 
 .inline-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 8px 12px;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 13px;
   line-height: 20px;
+  text-wrap: pretty;
+}
+
+/*
+ * What to do about it, in the alert's own colour, ending the line. Inset 2px from the alert's
+ * edge, whose corner is the button's plus those 2px, so the two curves stay concentric.
+ */
+.inline-alert-action.btn-text {
+  flex: none;
+  margin: -6px -10px -6px 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.inline-alert-action.btn-text:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
 }
 
 /* Manuscript sheet ------------------------------------------------------- */
@@ -202,29 +268,74 @@
   pointer-events: none;
 }
 
-.import-notice {
+/*
+ * Notes about the text, under it: an import that can be undone, a voice that does not speak
+ * the text's language. Quiet, in the sheet's own neutrals: they inform and never block. The
+ * radius is the button's plus the 2px inset, so the two corners stay concentric.
+ */
+.sheet-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin: 0 var(--sheet-inset) 12px;
-  padding: 2px 4px 2px 12px;
-  border-radius: var(--radius-s);
+  padding: 2px 2px 2px 12px;
+  border-radius: calc(var(--radius-s) + 2px);
   background: var(--selected);
   color: var(--ink-2);
   font-size: 13px;
   line-height: 20px;
+  animation: notice-in 180ms ease-out;
 }
 
-.import-notice > span {
+.sheet-notice > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
-.import-notice .btn-text {
+.sheet-notice .btn-text {
   flex: none;
   color: var(--ink);
   font-weight: 600;
+}
+
+.sheet-notice-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+/* A notice arrives from where it is anchored, the text above it, rather than appearing. */
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* A small square icon action, such as dismissing a notice. */
+.btn-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.btn-icon:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.btn-icon:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
 }
 
 .sheet-header {
@@ -536,13 +647,16 @@
   outline-offset: 6px;
 }
 
+/* The badge turns at once; the spinner joins only when the voice is slow to answer. */
 .voice-preview-spinner {
   width: 10px;
   height: 10px;
   border: 1.5px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: preview-spin 0.8s linear infinite;
+  animation:
+    preview-spin 0.8s linear infinite,
+    reveal-later 120ms ease-out var(--reveal-delay) backwards;
 }
 
 @keyframes preview-spin {
@@ -561,18 +675,38 @@
 }
 
 .voice-notice {
-  margin-bottom: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px 0 -6px;
   color: var(--ink-3);
+  font-size: 12px;
+}
+
+.voice-notice .btn-text {
+  flex: none;
+  min-height: 28px;
+  margin-right: -8px;
   font-size: 12px;
 }
 
 /* Voice list */
 
-.voice-list {
+/* The list and, when nothing matched, the ways out of it, drawn inside the list's frame. */
+.voice-list-frame {
   position: relative;
+  display: flex;
   /* Sized by min-height alone, so the section never demands more than the screen can spare. */
   flex: 1 1 0;
+  flex-direction: column;
   min-height: 200px;
+}
+
+.voice-list {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
@@ -591,15 +725,92 @@
   color: var(--ink-3);
   font-size: 13px;
   text-align: center;
+  text-wrap: balance;
 }
 
-/* Rows the shape of a voice stand in while the catalog loads. */
+/*
+ * Zero results, rescued: names close to a mistyped one, the matches a filter is hiding, and
+ * clearing every filter. The frame takes over the list's border, so the message and the ways
+ * out of it read as one box that keeps the list's size.
+ */
+.voice-list-frame.has-rescue {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+}
+
+.voice-list-frame.has-rescue .voice-list {
+  flex: none;
+  border: 0;
+  border-radius: calc(var(--radius-m) - 1px) calc(var(--radius-m) - 1px) 0 0;
+  background: transparent;
+}
+
+.voice-list-frame.has-rescue .voice-list-empty {
+  padding-bottom: 16px;
+}
+
+.voice-rescue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 20px;
+  animation: notice-in 180ms ease-out;
+}
+
+.voice-rescue-suggestions,
+.voice-rescue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.voice-rescue-suggestions > span {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* A rounded suggestion: a quiet pill that tints like every other control. */
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-chip:hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+
+.btn-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/*
+ * Rows the shape of a voice stand in while the catalog loads, once it has taken long enough
+ * to notice: a catalog that arrives at once never flashes placeholders first.
+ */
 .voice-skeleton {
   display: flex;
   align-items: center;
   gap: 10px;
   height: 30px;
   padding: 0 12px;
+  animation: reveal-later 1ms var(--reveal-delay) backwards;
 }
 
 .voice-skeleton-avatar,
@@ -901,6 +1112,32 @@
 
 .result-status-text {
   min-width: 0;
+  text-wrap-style: pretty;
+}
+
+/* A take stopped on request: said plainly in the sheet's neutrals, with the way to start again. */
+.result-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+  animation: notice-in 180ms ease-out;
+}
+
+.result-notice .btn-text {
+  flex: none;
+  margin-right: -8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* What replaces the progress arrives from it: errors and the finished take settle in place. */
+.generation-error,
+.result-track {
+  animation: notice-in 180ms ease-out;
 }
 
 /* Centred on the first line of the status, however many lines it wraps to. */
@@ -989,6 +1226,7 @@
   gap: 6px 10px;
   padding-top: 10px;
   border-top: 1px solid var(--rule);
+  animation: notice-in 180ms ease-out;
 }
 
 .recent-takes-title {
@@ -1081,37 +1319,191 @@
   outline-offset: 1px;
 }
 
-/* Dialog --------------------------------------------------------------- */
+/* Command palette -------------------------------------------------------- */
 
-.confirm-dialog {
-  width: min(360px, calc(100vw - 32px));
-  padding: 20px 22px;
+/*
+ * A modal search over every action and voice, near the top where the eye already is. Its
+ * corner is the options' radius plus the panel's 6px inset, so the curves stay concentric.
+ */
+.command-palette {
+  width: min(560px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(520px, calc(100dvh - 96px));
+  margin: max(64px, 12dvh) auto auto;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: calc(var(--radius-s) + 6px);
   background: var(--sheet);
   color: var(--ink);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 18%);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 22%);
 }
 
-.confirm-dialog::backdrop {
-  background: rgb(20 19 17 / 35%);
-}
-
-.confirm-dialog h2 {
-  margin-bottom: 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.confirm-dialog p {
-  color: var(--ink-2);
-}
-
-.dialog-actions {
+.command-palette[open] {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
+  animation: palette-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.command-palette::backdrop {
+  background: rgb(20 19 17 / 32%);
+  animation: backdrop-in 160ms ease-out;
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The page behind stays put while the palette is open, however far its list is scrolled. */
+html:has(.command-palette[open]) {
+  overflow: hidden;
+}
+
+.palette-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.palette-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-3);
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.palette-input::placeholder {
+  color: var(--ink-3);
+}
+
+/* The caret and the highlighted option show where typing and Enter go. */
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.palette-group-title {
+  padding: 8px 10px 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.palette-option.is-active {
+  background: var(--selected);
+}
+
+.palette-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-option-meta {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ink);
+}
+
+.palette-kbd,
+.header-command-kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+.palette-empty {
+  padding: 28px 16px 32px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.palette-empty-hint {
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.palette-footer {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.palette-footer .palette-kbd + .palette-kbd {
+  margin-left: 2px;
 }
 
 @keyframes pulse {
@@ -1157,7 +1549,7 @@
     display: none;
   }
 
-  .voice-list {
+  .voice-list-frame {
     min-height: 150px;
   }
 
@@ -1188,6 +1580,31 @@
   }
 
   .status-label {
+    display: none;
+  }
+
+  /* Calm when all is well or about to be: the dot alone says so; a problem names itself. */
+  .api-status:is([data-state="healthy"], [data-state="loading"]) .status-value {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* An icon on phones: the shortcut needs a keyboard, and the row needs the room. */
+  .header-command {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+  }
+
+  .header-command-label,
+  .header-command-kbd {
     display: none;
   }
 
@@ -1249,8 +1666,12 @@
     min-height: 0;
   }
 
-  .voice-list {
+  .voice-list-frame {
     flex: none;
+  }
+
+  .voice-list {
+    flex: 1 0 auto;
     max-height: 320px;
   }
 
@@ -1306,5 +1727,79 @@
 @media (max-width: 359px) {
   .header-tools {
     gap: 4px;
+  }
+}
+
+/*
+ * On a narrow phone a problem takes the wordmark's place, so "Unavailable" fits beside the
+ * palette, language and link. The mark stays, and the name is still read out.
+ */
+@media (max-width: 399px) {
+  .app-header:has(.api-status:is([data-state="offline"], [data-state="unavailable"]))
+    .brand
+    > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Touch: the workbench's own small targets reach about 44px, like the controls'. */
+@media (pointer: coarse) {
+  .btn-icon,
+  .btn-chip,
+  .btn-favorite,
+  .header-link,
+  .header-command,
+  .language-control .control-select,
+  .current-voice-button,
+  .recent-take-play,
+  .recent-take-download {
+    position: relative;
+  }
+
+  .btn-icon::after,
+  .btn-chip::after,
+  .btn-favorite::after,
+  .header-link::after,
+  .header-command::after,
+  .language-control .control-select::after,
+  .current-voice-button::after {
+    position: absolute;
+    inset: -6px -2px;
+    content: "";
+  }
+
+  .btn-chip::after {
+    inset: -8px -2px;
+  }
+
+  .recent-take-play::after,
+  .recent-take-download::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .voice-option,
+  .voice-skeleton {
+    min-height: 44px;
+  }
+
+  .palette-option {
+    min-height: 44px;
+  }
+
+  /* Arrow keys, Enter and Esc mean nothing without a keyboard. */
+  .palette-footer {
+    display: none;
+  }
+
+  .auth-key-input,
+  .btn-unlock {
+    min-height: 44px;
   }
 }

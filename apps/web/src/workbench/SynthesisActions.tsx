@@ -29,6 +29,11 @@ export function SynthesisActions({
           type="button"
           className="btn btn-secondary"
           onClick={synthesis.cancel}
+          onKeyDown={(e) => {
+            // Focus moves here when a synthesis starts from the keyboard. An Enter still held
+            // from starting it repeats, and must not cancel what it has just started.
+            if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+          }}
           aria-label={t("取消合成")}
           aria-keyshortcuts="Escape"
         >

@@ -1,4 +1,5 @@
 import { LANGUAGE_OPTIONS, useI18n, type UiLocale } from "../i18n.js";
+import { modifierShortcut } from "../lib/platform.js";
 import { Select } from "../ui/index.js";
 import type { ApiStatus } from "./useWorkbenchConnection.js";
 
@@ -6,13 +7,21 @@ const STATUS_LABELS = {
   loading: "连接中...",
   healthy: "正常",
   unavailable: "不可用",
+  offline: "离线",
 } as const;
 
 /** The project's source code, issues and releases. */
 export const REPOSITORY_URL = "https://github.com/DejavuMoe/edgeTTS";
 
-export function WorkbenchHeader({ apiStatus }: { readonly apiStatus: ApiStatus }) {
+export interface WorkbenchHeaderProps {
+  readonly apiStatus: ApiStatus;
+  /** Opens the command palette; without it the header offers none. */
+  readonly onOpenPalette?: (() => void) | undefined;
+}
+
+export function WorkbenchHeader({ apiStatus, onOpenPalette }: WorkbenchHeaderProps) {
   const { locale, setLocale, t } = useI18n();
+  const paletteShortcut = modifierShortcut("K");
   return (
     <header className="app-header">
       <h1 className="brand">
@@ -41,6 +50,38 @@ export function WorkbenchHeader({ apiStatus }: { readonly apiStatus: ApiStatus }
           <span className="status-label">{t("API 状态")}</span>
           <span className="status-value">{t(STATUS_LABELS[apiStatus])}</span>
         </span>
+        {/* Looks like the search box it opens, with its shortcut: what it is and how to reach it. */}
+        {onOpenPalette && (
+          <button
+            type="button"
+            className="header-command"
+            onClick={onOpenPalette}
+            aria-label={t("命令面板")}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title={`${t("命令面板")} (${paletteShortcut})`}
+          >
+            <svg
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5 14 14" />
+            </svg>
+            <span className="header-command-label" aria-hidden="true">
+              {t("搜索操作或声音…")}
+            </span>
+            <kbd className="header-command-kbd" aria-hidden="true">
+              {paletteShortcut}
+            </kbd>
+          </button>
+        )}
         <div className="language-control">
           <Select
             options={LANGUAGE_OPTIONS}

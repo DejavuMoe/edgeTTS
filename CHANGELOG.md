@@ -7,6 +7,62 @@ the version being released.
 
 ## [Unreleased]
 
+### Added
+
+- Open a command palette with Ctrl+K (⌘K on macOS) or the search button in the header. It
+  lists the actions available at that moment and finds every voice by name, language or
+  gender, in any interface language. Actions include synthesize, cancel, play, download,
+  preview, favorite, import, clear, undo, quality, reset and interface language. Arrow keys
+  move through the list, Enter runs the highlighted entry, and Escape closes the palette and
+  returns focus to where it was. Escape in the palette never cancels a synthesis, and an Enter
+  still held from opening it runs nothing.
+- Press / to jump to the voice search from anywhere outside a text field. In the voice list,
+  type a voice's name to jump to it. A locale code such as "ja" jumps to that language's
+  voices.
+- When a voice search matches nothing, the list offers ways out: names close to a mistyped
+  one, the matches a region or favorites filter is hiding, and clearing every filter at once.
+  Choosing one moves focus to the voices it brought back.
+- Notice when the selected voice does not speak the language of the text. The language is
+  judged only from scripts that belong to one language, such as Chinese, Japanese kana,
+  Korean and Thai, and never from Latin or Cyrillic. A note under the text offers a voice that
+  does speak it, a favorite first, and the change can be undone. The note appears only once
+  the text has settled on a language. Dismissing it hides it for that language and voice.
+  Multilingual voices never trigger it, and Japanese voices are not flagged for short
+  kanji-only text.
+- Retry what failed where it failed. A voice catalog that did not load and a synthesis that
+  failed each offer Retry, and a cancelled synthesis offers to start again.
+- Show the connection state. The header shows Offline when the browser loses its connection,
+  and the catalog reloads by itself once the connection is back. The API status is checked
+  again when the page comes back into view after a minute or more.
+- Mark each slider's default value on its track. On phones, a drag that crosses or lands on
+  it gives a short vibration where the browser supports it.
+
+### Changed
+
+- Clear text acts at once, without a confirmation dialog. The Clear button turns into Undo in
+  the same place, and Ctrl+Z (⌘Z) in the editor brings the text back until it is edited
+  again. Restore defaults works the same way for speed, pitch, volume and quality. The text
+  is still never stored.
+- Announce a cancelled synthesis as a neutral status instead of an error alert. Alerts
+  announce only their message, not the button beside it.
+- Holding Ctrl+Enter synthesizes once instead of again on every key repeat. An Enter held
+  while focus moves to Cancel no longer cancels the synthesis it just started. Ctrl+Enter with
+  no text to read puts focus in the text instead of doing nothing.
+- Give touch targets about 44px on touch screens. Small buttons, checkboxes, list rows, menu
+  options and sliders mostly reach past their drawn edge, so the layout does not move.
+- Show loading placeholders, the preview spinner and the first Connecting status only when the
+  wait passes a quarter of a second, so a quick answer never flashes them first.
+- Animate changes in place: new notes slide in from where they belong, earlier takes make
+  room for a new one visibly, and the waveform draws in from its start. Reduced motion skips
+  all of it.
+- On phones, the header shows only a dot while the API status is Connecting or Healthy, and
+  the command palette button is an icon. Problems such as Offline or Unavailable are still
+  named. Below 400px the edgeTTS wordmark gives way to that name, so the header stays on one
+  row in every interface language.
+- Make the corner radii of nested surfaces concentric.
+- Keep paragraphs from ending on a single word where the browser supports it.
+- Have the text editor follow the writing direction of right-to-left text.
+
 ## [1.0.5] - 2026-12-04
 
 ### Security

@@ -30,6 +30,11 @@ p {
   margin: 0;
 }
 
+/* Paragraphs end on more than a lone word where the browser can manage it. */
+p {
+  text-wrap-style: pretty;
+}
+
 button,
 input,
 textarea {
@@ -64,6 +69,16 @@ button:disabled {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/*
+ * Shown only once a wait has lasted --reveal-delay: until then the element keeps its space but
+ * stays invisible, so a quick answer replaces it before it was ever seen.
+ */
+@keyframes reveal-later {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

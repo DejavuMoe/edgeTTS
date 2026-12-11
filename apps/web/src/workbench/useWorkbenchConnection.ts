@@ -4,7 +4,7 @@ import { ApiHttpError, fetchHealth, fetchVoices } from "../api/client.js";
 import type { MessageKey } from "../i18n.js";
 import { resolveEffectiveVoiceId } from "../lib/preferences.js";
 
-export type ApiStatus = "loading" | "healthy" | "unavailable";
+export type ApiStatus = "loading" | "healthy" | "unavailable" | "offline";
 
 /**
  * Whether the voice list can show voices yet: `loading` until the first catalog request or
@@ -14,13 +14,28 @@ export type CatalogStatus = "loading" | "locked" | "ready";
 
 export const MIN_API_KEY_LENGTH = 16;
 
+/**
+ * The health shown is checked again when the page comes back into view after this long, so a
+ * tab left open overnight does not keep claiming a server that has since gone away.
+ */
+export const HEALTH_REVALIDATE_MS = 60_000;
+
 export function isValidApiKeyFormat(key: string): boolean {
   return key.length >= MIN_API_KEY_LENGTH && !/\s/.test(key);
+}
+
+/** The browser knows it has no network; a request failing then is not the server's fault. */
+function isOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
 /**
  * Server health, the voice catalog, the selected voice and API key authentication.
  * The API key lives only in a ref: it is never rendered, persisted or placed in state.
+ *
+ * Health is checked on load, again when the network returns, and when the page is shown after
+ * a while. A catalog that failed to load can be retried, and is retried by itself when the
+ * network returns.
  */
 export function useWorkbenchConnection(preferredVoiceId: string) {
   const savedVoiceIdRef = useRef<string>(preferredVoiceId);
@@ -37,6 +52,10 @@ export function useWorkbenchConnection(preferredVoiceId: string) {
   const [authError, setAuthError] = useState<MessageKey | null>(null);
   const [isUnlocking, setIsUnlocking] = useState<boolean>(false);
 
+  const healthRequestRef = useRef<AbortController | null>(null);
+  const catalogRequestRef = useRef<AbortController | null>(null);
+  const lastHealthCheckRef = useRef<number>(0);
+
   // Stable: uses only state setters and a ref, so the mount effect below runs once.
   const applyVoices = useCallback((voiceList: readonly VoiceDto[]): void => {
     setVoices(voiceList);
@@ -48,42 +67,87 @@ export function useWorkbenchConnection(preferredVoiceId: string) {
     }
   }, []);
 
-  // Initial load: health and voices are independent so a slow health probe cannot block unlocking.
-  useEffect(() => {
-    let active = true;
+  /** Asks for health again; an answer to an earlier, superseded check is ignored. */
+  const checkHealth = useCallback((): void => {
+    healthRequestRef.current?.abort();
     const controller = new AbortController();
+    healthRequestRef.current = controller;
+    lastHealthCheckRef.current = Date.now();
+    fetchHealth(controller.signal).then(
+      (health) => {
+        if (!controller.signal.aborted) {
+          setApiStatus(health.status === "ok" ? "healthy" : "unavailable");
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) setApiStatus(isOffline() ? "offline" : "unavailable");
+      },
+    );
+  }, []);
 
-    void fetchHealth(controller.signal)
-      .then((health) => {
-        if (active) setApiStatus(health.status === "ok" ? "healthy" : "unavailable");
-      })
-      .catch(() => {
-        if (active) setApiStatus("unavailable");
-      });
-
-    void fetchVoices(undefined, controller.signal)
-      .then((voiceList) => {
-        if (!active) return;
+  /** Loads the voice catalog, with the API key when one has been given. */
+  const loadCatalog = useCallback((): void => {
+    catalogRequestRef.current?.abort();
+    const controller = new AbortController();
+    catalogRequestRef.current = controller;
+    setIsLoadingVoices(true);
+    setVoiceError(null);
+    fetchVoices(apiKeyRef.current ?? undefined, controller.signal).then(
+      (voiceList) => {
+        if (controller.signal.aborted) return;
         setIsLoadingVoices(false);
         setAuthRequired(false);
         applyVoices(voiceList);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
         setIsLoadingVoices(false);
         if (err instanceof ApiHttpError && err.status === 401) {
+          apiKeyRef.current = null;
           setAuthRequired(true);
           setVoiceError(null);
         } else {
-          setVoiceError("无法加载语音列表");
+          setVoiceError(isOffline() ? "网络已断开，恢复连接后会自动重试" : "无法加载语音列表");
         }
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
+      },
+    );
   }, [applyVoices]);
+
+  // Initial load: health and voices are independent so a slow health probe cannot block unlocking.
+  useEffect(() => {
+    checkHealth();
+    loadCatalog();
+    return () => {
+      healthRequestRef.current?.abort();
+      catalogRequestRef.current?.abort();
+    };
+  }, [checkHealth, loadCatalog]);
+
+  // The network going and coming back, and the page shown again after a while.
+  const catalogFailed = voiceError !== null;
+  useEffect(() => {
+    const handleOffline = (): void => setApiStatus("offline");
+    const handleOnline = (): void => {
+      checkHealth();
+      if (catalogFailed) loadCatalog();
+    };
+    const handleVisibility = (): void => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastHealthCheckRef.current > HEALTH_REVALIDATE_MS
+      ) {
+        checkHealth();
+      }
+    };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [catalogFailed, checkHealth, loadCatalog]);
 
   const unlock = async (): Promise<void> => {
     if (!authKeyInput || isUnlocking) {
@@ -145,6 +209,8 @@ export function useWorkbenchConnection(preferredVoiceId: string) {
     catalogStatus,
     selectedVoiceId,
     selectVoice,
+    /** Tries the voice catalog again after it failed to load. */
+    retryCatalog: loadCatalog,
     getApiKey: () => apiKeyRef.current ?? undefined,
     requireReauthentication,
     auth: {

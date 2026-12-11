@@ -1,7 +1,7 @@
 import { LANGUAGE_OPTIONS, translate, type UiLocale } from "../i18n.js";
 import type { VoiceDto } from "@edgetts/shared";
 import { LOCALE_SEARCH_ALIASES } from "./locale-aliases.js";
-import { localeDisplayName } from "./voice-names.js";
+import { localeDisplayName, shortVoiceName } from "./voice-names.js";
 
 export interface LocaleOption {
   readonly locale: string;
@@ -209,4 +209,64 @@ export function isVoiceVisible(filteredVoices: readonly VoiceDto[], voiceId: str
     return false;
   }
   return filteredVoices.some((v) => v.id === voiceId);
+}
+
+/**
+ * Edit distance between two strings, counting a swap of neighbouring letters as one edit
+ * (optimal string alignment), so "xiaoxaio" is one edit from "xiaoxiao".
+ */
+export function editDistance(a: string, b: string): number {
+  const s = Array.from(a);
+  const t = Array.from(b);
+  const rows = s.length + 1;
+  const cols = t.length + 1;
+  const d: number[][] = Array.from({ length: rows }, (_, i) =>
+    Array.from({ length: cols }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+      let best = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && s[i - 1] === t[j - 2] && s[i - 2] === t[j - 1]) {
+        best = Math.min(best, d[i - 2]![j - 2]! + 1);
+      }
+      d[i]![j] = best;
+    }
+  }
+  return d[rows - 1]![cols - 1]!;
+}
+
+/**
+ * Voices whose name is a near miss for a search that matched nothing, closest first: within
+ * one edit for short queries and two for longer ones, against the whole name or as much of
+ * it as was typed. "Did you mean Xiaoxiao?" for "xiaoxao".
+ */
+export function suggestVoicesForTypo(
+  voices: readonly VoiceDto[],
+  search: string,
+  limit = 3,
+): VoiceDto[] {
+  const query = searchForm(search.trim());
+  const length = Array.from(query).length;
+  if (length < 3) return [];
+  const allowed = length <= 4 ? 1 : 2;
+  const scored: { voice: VoiceDto; distance: number; name: string }[] = [];
+  for (const voice of voices) {
+    const name = searchForm(shortVoiceName(voice));
+    if (!name) continue;
+    const prefix = Array.from(name).slice(0, length).join("");
+    const distance = Math.min(editDistance(query, name), editDistance(query, prefix));
+    if (distance <= allowed) scored.push({ voice, distance, name });
+  }
+  scored.sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name));
+  // One voice per name: a name may be shared by several locales' voices.
+  const seen = new Set<string>();
+  const result: VoiceDto[] = [];
+  for (const { voice, name } of scored) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    result.push(voice);
+    if (result.length === limit) break;
+  }
+  return result;
 }

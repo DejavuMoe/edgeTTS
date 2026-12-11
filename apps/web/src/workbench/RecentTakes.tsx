@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { translate, useI18n, type UiLocale } from "../i18n.js";
 import { formatMediaTime } from "../lib/media-time.js";
 import { formatResultMetadataDisplay } from "../lib/result-metadata.js";
 import { AUDIO_BYTES_PER_SECOND } from "../lib/speech-estimate.js";
 import { shortVoiceName } from "../lib/voice-names.js";
+import { useFlipList } from "../ui/useFlipList.js";
 import type { RecentTake } from "./useRecentTakes.js";
 import type { SidePlayer } from "./useSidePlayer.js";
 
@@ -42,11 +43,17 @@ function describeTake(take: RecentTake, locale: UiLocale): { voice: string; deta
 
 /**
  * The takes before this one, to play against it and download. Each plays beside the take, one
- * sound at a time, and the list keeps only the last few.
+ * sound at a time, and the list keeps only the last few. A new take joins at the front and the
+ * others make room for it visibly, so the one just played is easy to find again.
  */
 export function RecentTakes({ takes, player }: RecentTakesProps) {
   const { locale, t } = useI18n();
   const titleId = useId();
+  const listRef = useRef<HTMLUListElement | null>(null);
+  useFlipList(
+    listRef,
+    takes.map((take) => take.id),
+  );
   if (takes.length === 0) return null;
 
   return (
@@ -54,13 +61,17 @@ export function RecentTakes({ takes, player }: RecentTakesProps) {
       <h3 id={titleId} className="recent-takes-title">
         {t("之前的结果")}
       </h3>
-      <ul className="recent-takes-list" aria-labelledby={titleId}>
+      <ul ref={listRef} className="recent-takes-list" aria-labelledby={titleId}>
         {takes.map((take) => {
           const { voice, details } = describeTake(take, locale);
           const name = `${voice} ${details}`;
           const playing = player.playingId === take.id;
           return (
-            <li key={take.id} className={`recent-take ${playing ? "is-playing" : ""}`}>
+            <li
+              key={take.id}
+              data-flip-key={take.id}
+              className={`recent-take ${playing ? "is-playing" : ""}`}
+            >
               <button
                 type="button"
                 className="recent-take-play"

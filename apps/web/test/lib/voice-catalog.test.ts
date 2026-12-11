@@ -7,6 +7,8 @@ import {
   filterVoices,
   getGroupedVoices,
   isVoiceVisible,
+  editDistance,
+  suggestVoicesForTypo,
 } from "../../src/lib/voice-catalog.js";
 
 const testVoices: readonly VoiceDto[] = [
@@ -275,5 +277,44 @@ describe("Voice Catalog Pure Model (apps/web/src/voice-catalog.ts)", () => {
       expect(isVoiceVisible(testVoices, "absent-voice")).toBe(false);
       expect(isVoiceVisible(testVoices, "")).toBe(false);
     });
+  });
+});
+
+describe("editDistance", () => {
+  it("counts insertions, deletions, substitutions and swapped neighbours as one edit each", () => {
+    expect(editDistance("kitten", "sitting")).toBe(3);
+    expect(editDistance("xiaoxiao", "xiaoxaio")).toBe(1);
+    expect(editDistance("", "abc")).toBe(3);
+    expect(editDistance("同じ", "同じ")).toBe(0);
+  });
+});
+
+describe("suggestVoicesForTypo", () => {
+  const names = (voices: readonly VoiceDto[]) => voices.map((voice) => voice.id);
+
+  it("offers the voices a mistyped name was close to, closest first", () => {
+    expect(names(suggestVoicesForTypo(testVoices, "Xiaoxaio"))).toEqual(["zh-CN-XiaoxiaoNeural"]);
+    expect(names(suggestVoicesForTypo(testVoices, "jeny"))).toEqual(["en-US-JennyNeural"]);
+    expect(names(suggestVoicesForTypo(testVoices, "nanmi"))).toEqual(["ja-JP-NanamiNeural"]);
+    // As much of a name as was typed counts: "xiaxo" is a slip on the way to Xiaoxiao.
+    expect(names(suggestVoicesForTypo(testVoices, "xiaxo"))).toEqual(["zh-CN-XiaoxiaoNeural"]);
+  });
+
+  it("allows one edit in a short query and two in a longer one", () => {
+    expect(suggestVoicesForTypo(testVoices, "jxny")).toEqual([]);
+    expect(names(suggestVoicesForTypo(testVoices, "yunxxii"))).toEqual(["zh-CN-YunxiNeural"]);
+  });
+
+  it("suggests nothing for a query too short to be a name", () => {
+    expect(suggestVoicesForTypo(testVoices, "xi")).toEqual([]);
+    expect(suggestVoicesForTypo(testVoices, "  ")).toEqual([]);
+  });
+
+  it("names each voice once, though several locales share it", () => {
+    const shared: VoiceDto[] = [
+      { id: "en-US-AvaNeural", displayName: "Microsoft Ava", locale: "en-US", gender: "Female" },
+      { id: "en-GB-AvaNeural", displayName: "Microsoft Ava", locale: "en-GB", gender: "Female" },
+    ];
+    expect(suggestVoicesForTypo(shared, "avva")).toHaveLength(1);
   });
 });

@@ -7,6 +7,7 @@ import {
   getGroupedVoices,
   getLocaleOptions,
   isVoiceVisible,
+  suggestVoicesForTypo,
 } from "../lib/voice-catalog.js";
 import {
   loadFavoriteVoiceIds,
@@ -16,6 +17,20 @@ import {
 import { localeDisplayName } from "../lib/voice-names.js";
 
 type Translate = ReturnType<typeof useI18n>["t"];
+
+/**
+ * Ways out of a search that matched nothing: how many voices each filter is hiding, and names
+ * close to what was typed.
+ */
+export interface FilterRescue {
+  readonly search: string;
+  /** Matches in every region, when a region is chosen; else 0. */
+  readonly inAllRegions: number;
+  /** Matches among all voices, when only favorites are shown; else 0. */
+  readonly beyondFavorites: number;
+  /** Near misses for a mistyped name, when no filter is hiding a match. */
+  readonly suggestions: readonly VoiceDto[];
+}
 
 /**
  * Voice search, locale and favorites filtering, plus the favorites list itself. Filters are
@@ -85,6 +100,26 @@ export function useVoiceFilters(
       ? t("当前声音不在筛选结果中")
       : null;
 
+  const rescue = useMemo<FilterRescue | null>(() => {
+    if (filteredVoices.length > 0 || voices.length === 0) return null;
+    const criteria = { search, locale, favoriteOnly, favoriteIds: favoriteSet, uiLocale };
+    const inAllRegions =
+      locale === "all" ? 0 : filterVoices(voices, { ...criteria, locale: "all" }).length;
+    const beyondFavorites = favoriteOnly
+      ? filterVoices(voices, { ...criteria, favoriteOnly: false }).length
+      : 0;
+    const suggestions =
+      inAllRegions === 0 && beyondFavorites === 0 ? suggestVoicesForTypo(voices, search) : [];
+    return { search: search.trim(), inAllRegions, beyondFavorites, suggestions };
+  }, [filteredVoices, voices, search, locale, favoriteOnly, favoriteSet, uiLocale]);
+
+  /** Shows every voice again: no search, every region, favorites or not. */
+  const clearFilters = (): void => {
+    setSearch("");
+    setLocale("all");
+    setFavoriteOnly(false);
+  };
+
   const isSelectedVoiceFavorite = Boolean(selectedVoiceId && favoriteSet.has(selectedVoiceId));
 
   const toggleSelectedFavorite = (): void => {
@@ -115,5 +150,8 @@ export function useVoiceFilters(
     voiceGroups,
     emptyMessage,
     hiddenSelectionNotice,
+    rescue,
+    clearFilters,
+    favoriteIds: favoriteSet,
   };
 }

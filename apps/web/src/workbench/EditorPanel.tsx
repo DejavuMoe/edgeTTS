@@ -1,4 +1,12 @@
-import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { MAX_NATIVE_INPUT_CODE_POINTS } from "@edgetts/shared/limits";
 import { useI18n } from "../i18n.js";
 import type { useTextDocument } from "./useTextDocument.js";
@@ -6,23 +14,39 @@ import type { useTextDocument } from "./useTextDocument.js";
 export interface EditorPanelProps {
   readonly textDocument: ReturnType<typeof useTextDocument>;
   readonly isGenerating: boolean;
-  readonly onRequestClear: () => void;
+  readonly onClear: () => void;
   /** The submit controls, placed at the end of the text like a send button. */
   readonly actions: ReactNode;
+  /** Notes about the text shown under it, such as a voice that does not speak its language. */
+  readonly notices?: ReactNode;
+  readonly textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  readonly fileInputRef?: RefObject<HTMLInputElement | null>;
+}
+
+/** Ctrl+Z, or ⌘Z on macOS, without Shift: the platform's undo. */
+function isUndoShortcut(e: KeyboardEvent): boolean {
+  return (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z";
 }
 
 export function EditorPanel({
   textDocument,
   isGenerating,
-  onRequestClear,
+  onClear,
   actions,
+  notices,
+  textareaRef: externalTextareaRef,
+  fileInputRef: externalFileInputRef,
 }: EditorPanelProps) {
   const { locale, t } = useI18n();
   const textInputId = useId();
   const noteId = useId();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const ownFileInputRef = useRef<HTMLInputElement>(null);
+  const ownTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = externalFileInputRef ?? ownFileInputRef;
+  const textareaRef = externalTextareaRef ?? ownTextareaRef;
   const [isDropTarget, setIsDropTarget] = useState(false);
+  const { undoable } = textDocument;
+  const clearUndoable = undoable?.kind === "clear";
 
   // Only file drags are ours: dragged text keeps the textarea's own drop behaviour.
   const carriesFiles = (e: DragEvent): boolean =>
@@ -51,9 +75,19 @@ export function EditorPanel({
   };
 
   const handleUndoImport = (): void => {
-    textDocument.undoImport();
+    textDocument.undo();
     // The Undo button goes away with the notice; keep focus on the restored text.
     textareaRef.current?.focus();
+  };
+
+  // Until the text is edited, the platform's undo shortcut undoes the import or clear too, from
+  // the text or from the sheet's own buttons (focus stays on Clear, now Undo, after a clear).
+  // The browser's own history cannot: the whole text was replaced at once.
+  const handleUndoShortcut = (e: KeyboardEvent<HTMLElement>): void => {
+    if (undoable && !isGenerating && isUndoShortcut(e)) {
+      e.preventDefault();
+      textDocument.undo();
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
@@ -73,6 +107,7 @@ export function EditorPanel({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      onKeyDown={handleUndoShortcut}
     >
       <div className="sheet-header">
         <label htmlFor={textInputId} className="section-title">
@@ -97,14 +132,19 @@ export function EditorPanel({
           >
             {t("导入 TXT")}
           </button>
+          {/*
+           * Clearing happens at once, and the same button then offers it back: no confirmation
+           * to read, and the pointer or focus is already where the undo is.
+           */}
           <button
             type="button"
-            className="btn-text"
-            onClick={onRequestClear}
-            disabled={isGenerating || textDocument.text.length === 0}
-            aria-label={t("清空当前文本")}
+            className={`btn-text ${clearUndoable ? "is-undo" : ""}`}
+            onClick={clearUndoable ? textDocument.undo : onClear}
+            disabled={isGenerating || (!clearUndoable && textDocument.text.length === 0)}
+            aria-label={clearUndoable ? t("撤销清空") : t("清空当前文本")}
+            aria-keyshortcuts={clearUndoable ? "Control+Z Meta+Z" : undefined}
           >
-            {t("清空")}
+            {clearUndoable ? t("撤销清空") : t("清空")}
           </button>
         </div>
       </div>
@@ -120,27 +160,30 @@ export function EditorPanel({
         // scrolled, and focus stays put when a synthesis starts from the keyboard.
         readOnly={isGenerating}
         spellCheck={false}
+        // Arabic, Hebrew, Persian or Urdu text runs right to left, as the voices read it.
+        dir="auto"
         aria-describedby={noteId}
         aria-keyshortcuts="Control+Enter Meta+Enter"
       />
 
-      {/* Always present, so the replacement is announced when the notice appears. */}
+      {/* Always present, so a notice is announced when it appears. */}
       <div className="sheet-status" role="status">
-        {textDocument.replacedImport && (
-          <div className="import-notice">
-            <span>
-              {t("已用“{name}”替换原文本。", { name: textDocument.replacedImport.fileName })}
-            </span>
+        {undoable?.kind === "import" && (
+          <div className="sheet-notice">
+            <span>{t("已用“{name}”替换原文本。", { name: undoable.fileName })}</span>
             <button
               type="button"
               className="btn-text"
               onClick={handleUndoImport}
               disabled={isGenerating}
+              aria-keyshortcuts="Control+Z Meta+Z"
             >
               {t("撤销")}
             </button>
           </div>
         )}
+        {clearUndoable && <span className="visually-hidden">{t("已清空文本，可撤销。")}</span>}
+        {notices}
       </div>
 
       {(textDocument.importError || textDocument.isOverLimit) && (

@@ -1,10 +1,14 @@
+import type { RefObject } from "react";
 import { useI18n } from "../i18n.js";
 import type { useWorkbenchConnection } from "./useWorkbenchConnection.js";
 
 export function AuthCard({
   auth,
+  inputRef,
 }: {
   readonly auth: ReturnType<typeof useWorkbenchConnection>["auth"];
+  /** The key field, where a synthesize shortcut sends focus while the key is still needed. */
+  readonly inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useI18n();
   return (
@@ -21,6 +25,7 @@ export function AuthCard({
           }}
         >
           <input
+            ref={inputRef}
             type="password"
             className="auth-key-input"
             aria-label="API Key"

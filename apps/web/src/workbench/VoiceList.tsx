@@ -7,10 +7,17 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import type { KeyboardEvent } from "react";
 import type { VoiceDto } from "@edgetts/shared";
 import { useI18n } from "../i18n.js";
+import {
+  createTypeaheadBuffer,
+  findTypeaheadIndex,
+  isTypeaheadKey,
+  type TypeaheadOption,
+} from "../lib/typeahead.js";
 import { formatVoiceGender, type VoiceGroup } from "../lib/voice-catalog.js";
 import { localeDisplayName, shortVoiceName } from "../lib/voice-names.js";
 import { VoiceAvatar } from "./VoiceAvatar.js";
@@ -66,7 +73,8 @@ const VoiceOption = memo(function VoiceOption({
 
 /**
  * An always-visible single-select listbox. Selection follows focus (choosing a voice is cheap
- * and reversible), which keeps arrow-key browsing to one keystroke per voice.
+ * and reversible), which keeps arrow-key browsing to one keystroke per voice. Typing a name
+ * jumps to it, like any listbox: "y" moves to the next voice starting with Y, "yunx" to Yunxi.
  *
  * Memoized, so typing in the editor or synthesis progress does not re-render hundreds of rows;
  * callers keep `groups` and `onSelect` stable between changes.
@@ -89,10 +97,28 @@ const VoiceListBox = forwardRef<HTMLDivElement | null, VoiceListProps>(function 
   const idPrefix = useId();
   const optionId = (voiceId: string) => `${idPrefix}-${voiceId}`;
 
-  const orderedIds = useMemo(
-    () => groups.flatMap((group) => group.voices.map((voice) => voice.id)),
-    [groups],
-  );
+  const orderedVoices = useMemo(() => groups.flatMap((group) => group.voices), [groups]);
+  const orderedIds = useMemo(() => orderedVoices.map((voice) => voice.id), [orderedVoices]);
+  // What type-ahead matches: the name shown, then the ID ("ja-JP-…" finds Japanese voices).
+  // Built at the first typed letter, never during render: most visits never type into the list.
+  const typeaheadCache = useRef<{
+    voices: readonly VoiceDto[];
+    options: readonly TypeaheadOption[];
+  } | null>(null);
+  const typeaheadOptions = (): readonly TypeaheadOption[] => {
+    if (typeaheadCache.current?.voices !== orderedVoices) {
+      typeaheadCache.current = {
+        voices: orderedVoices,
+        options: orderedVoices.map((voice) => ({
+          label: shortVoiceName(voice),
+          secondaryLabel: voice.id,
+        })),
+      };
+    }
+    return typeaheadCache.current.options;
+  };
+  const [typeahead] = useState(createTypeaheadBuffer);
+  useEffect(() => () => typeahead.clear(), [typeahead]);
   const selectedIndex = orderedIds.indexOf(selectedVoiceId);
   const isEmpty = orderedIds.length === 0;
   const inactive = disabled || isEmpty;
@@ -133,6 +159,21 @@ const VoiceListBox = forwardRef<HTMLDivElement | null, VoiceListProps>(function 
     if (inactive) return;
     const last = orderedIds.length - 1;
     const current = selectedIndex < 0 ? -1 : selectedIndex;
+    const key = {
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      isComposing: event.nativeEvent.isComposing,
+    };
+    // "/" is the page's shortcut to the voice search, never the start of a name.
+    if (event.key !== "/" && isTypeaheadKey(key, typeahead.query)) {
+      event.preventDefault();
+      const match = findTypeaheadIndex(typeaheadOptions(), typeahead.add(event.key), current);
+      const voiceId = match >= 0 ? orderedIds[match] : undefined;
+      if (voiceId && voiceId !== selectedVoiceId) onSelect(voiceId);
+      return;
+    }
     const targets: Record<string, number> = {
       ArrowDown: Math.min(last, current + 1),
       ArrowUp: Math.max(0, current < 0 ? 0 : current - 1),
