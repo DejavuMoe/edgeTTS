@@ -1,6 +1,6 @@
 {
   "name": "@edgetts/web",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,7 +24,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^30.0.1",
     "typescript": "^5.8.2",
-    "vite": "^6.4.5",
+    "vite": "^6.4.6",
     "vitest": "^4.1.12"
   }
 }

@@ -7,6 +7,18 @@ the version being released.
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-17
+
+### Security
+
+- Upgrade `semver` to 7.8.6 in the production image and to 7.8.6 and 6.3.2 in the
+  development toolchain. Earlier releases can spend excessive CPU time parsing a crafted
+  version range (GHSA-rfgr-cjwv-66j6). The image contains it only through Fastify, which
+  checks plugin version ranges declared in code, so no request data reaches it.
+- Upgrade `vite` to 6.4.6 in the development toolchain. Earlier releases let a development
+  server exposed to the network execute arbitrary code (GHSA-p4f5-76q4-ffq7). The production
+  image serves prebuilt assets and contains no Vite.
+
 ## [1.0.7] - 2026-12-11
 
 ### Security
@@ -588,7 +600,8 @@ the version being released.
 - First release: an OpenAI-compatible speech API, Edge voice discovery, prosody controls, the
   browser workbench and a container image.
 
-[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.7...HEAD
+[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.8...HEAD
+[1.0.8]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.4...v1.0.5
