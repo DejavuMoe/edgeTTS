@@ -66,7 +66,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: codeql
         if: matrix.mode == 'codeql'
-        uses: github/codeql-action/setup-codeql@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/setup-codeql@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.3/codeql-bundle-linux64.tar.zst
       - if: matrix.mode == 'deployment'
