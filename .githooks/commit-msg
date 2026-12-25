@@ -1,63 +1,114 @@
 #!/bin/sh
 set -eu
 
-required='Co-Authored-By: Codex with DeepSeek v4.1 Flash (1M context) <noreply@openai.com>'
-
-if git rev-parse --verify -q MERGE_HEAD >/dev/null; then
-  exit 0
-fi
-
 comment=$(git config --get core.commentString || git config --get core.commentChar || printf '#')
 [ "$comment" != auto ] || comment='#'
 
-if awk -v required="$required" -v comment="$comment" '
+author_ident=$(git var GIT_AUTHOR_IDENT 2>/dev/null || true)
+committer_ident=$(git var GIT_COMMITTER_IDENT 2>/dev/null || true)
+
+if awk -v comment="$comment" -v author_ident="$author_ident" -v committer_ident="$committer_ident" '
+  function is_agent_identity(raw,    s, name, email) {
+    s = tolower(raw)
+    # Strip trailing git ident timestamp and timezone if present.
+    sub(/[[:space:]]+[0-9]+[[:space:]]+[+-][0-9]{4}[[:space:]]*$/, "", s)
+
+    name = s
+    email = ""
+    if (match(s, /<[^>]*>/)) {
+      email = substr(s, RSTART + 1, RLENGTH - 2)
+      name = substr(s, 1, RSTART - 1)
+    }
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", email)
+
+    # Explicitly allow normal non-agent repository bots.
+    if (name == "dependabot[bot]" || email ~ /dependabot\[bot\]@users\.noreply\.github\.com$/) {
+      return 0
+    }
+    if (name == "github" && email == "noreply@github.com") {
+      return 0
+    }
+
+    # Block known AI vendor / agent email addresses and domains.
+    if (email ~ /@(anthropic|openai|deepseek|cursor|codeium|windsurf|cognition|augmentcode|sourcegraph|tabnine|replit|devin)\./) {
+      return 1
+    }
+    if (email ~ /(^|[+.])(claude|codex|deepseek|chatgpt|openai|anthropic|copilot|cursoragent|antigravity|aider|cline|opencode)@/) {
+      return 1
+    }
+    if (email ~ /^(gemini@google\.com|gemini-code-assist|copilot-swe-agent|noreply@google\.com|orca@users\.noreply\.github\.com|t3code@users\.noreply\.github\.com)/) {
+      return 1
+    }
+
+    # Block known AI agent / model names in author, committer, or Co-Authored-By lines.
+    if (name == "claude" || name == "gemini" || name == "orca") {
+      return 1
+    }
+    if (name ~ /(^|[^[:alnum:]_])(claude[[:space:]-]+(code|opus|sonnet|haiku|instant|ai|[0-9])|codex|deepseek|chatgpt|openai|anthropic|gemini[[:space:]-]+(code|cli|pro|flash|ultra|ai|[0-9])|antigravity|github[[:space:]]+copilot|copilot|cursor[[:space:]-]*agent|windsurf|devin[[:space:]-]*ai|aider|cline|roo[[:space:]-]*code|opencode|factory[[:space:]-]*droid|t3[[:space:]]*code|ai[[:space:]-]+agent|coding[[:space:]-]+agent|gpt-[0-9]|o[134]-(mini|preview|pro))($|[^[:alnum:]_])/) {
+      return 1
+    }
+
+    return 0
+  }
+
+  function is_agent_footer(line,    s) {
+    s = tolower(line)
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+    if (s ~ /^🤖[[:space:]]*generated[[:space:]]+(with|by)([[:space:]:]|$)/) {
+      return 1
+    }
+    if (s ~ /^generated[[:space:]]+(with|by)[[:space:]]+.*(claude|codex|deepseek|chatgpt|openai|anthropic|gemini|antigravity|copilot|cursor|windsurf|devin|aider|cline|roo[[:space:]-]*code|opencode|ai|llm|agent)/) {
+      return 1
+    }
+    return 0
+  }
+
+  BEGIN {
+    rejected = 0
+    if (author_ident != "" && is_agent_identity(author_ident)) {
+      printf("commit-msg: AI/agent author identity is prohibited: %s\n", author_ident) > "/dev/stderr"
+      rejected = 1
+    }
+    if (committer_ident != "" && is_agent_identity(committer_ident)) {
+      printf("commit-msg: AI/agent committer identity is prohibited: %s\n", committer_ident) > "/dev/stderr"
+      rejected = 1
+    }
+  }
+
   {
     sub(/\r$/, "")
     if ($0 == comment " ------------------------ >8 ------------------------") exit
     if (index($0, comment) == 1) next
-    if ($0 ~ /^[[:space:]]*$/) {
-      in_block = 0
+
+    lower = tolower($0)
+    if (lower ~ /^[[:space:]]*co-authored-by[[:space:]]*:/) {
+      value = $0
+      sub(/^[[:space:]]*[Cc][Oo]-[Aa][Uu][Tt][Hh][Oo][Rr][Ee][Dd]-[Bb][Yy][[:space:]]*:[[:space:]]*/, "", value)
+      if (is_agent_identity(value)) {
+        printf("commit-msg: AI/agent Co-Authored-By trailer is prohibited: %s\n", $0) > "/dev/stderr"
+        rejected = 1
+      }
       next
     }
-    if (blocks == 0 && $0 ~ /^(Merge |fixup! |squash! |amend! )/) {
-      exempt = 1
-      exit
-    }
-    if (!in_block) {
-      blocks++
-      in_block = 1
-      invalid = 0
-      previous = ""
-    }
-    if ($0 ~ /^(🤖[[:space:]]+)?Generated with([[:space:]:]|$)/) next
 
-    if ($0 ~ /^[[:alnum:]-]+[[:space:]]*:/) {
-      previous = tolower($0)
-      if (previous ~ /^co-authored-by[[:space:]]*:/) {
-        coauthors++
-        if ($0 == required) exact_block = blocks
-      }
-    } else if ($0 !~ /^[[:space:]]/ || previous == "" ||
-               previous ~ /^co-authored-by[[:space:]]*:/) {
-      invalid = 1
+    if (is_agent_footer($0)) {
+      printf("commit-msg: AI/agent attribution line is prohibited: %s\n", $0) > "/dev/stderr"
+      rejected = 1
     }
   }
+
   END {
-    exit !(exempt || (blocks > 1 && !invalid && coauthors == 1 && exact_block == blocks))
+    exit rejected
   }
 ' "$1"; then
   exit 0
 fi
 
-cat >&2 <<EOF
-commit-msg: End the commit message with a trailer block containing exactly one line matching:
+cat >&2 <<'EOF'
 
-  $required
-
-Remove any incorrect or duplicate Co-Authored-By lines. Leave a blank line
-between the preceding text and the trailer block, then add the exact line
-above or let Git insert it:
-
-  git commit --trailer "$required"
+Remove AI/agent Co-Authored-By trailers, AI attribution lines, and AI agent
+author/committer identities. Only human contributors and legitimate non-agent
+automation (such as dependabot[bot]) may appear in commit attribution.
 EOF
 exit 1
