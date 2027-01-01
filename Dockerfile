@@ -13,7 +13,7 @@ FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN npm install --global pnpm@12.3.4 && pnpm --version
+RUN npm install --global pnpm@12.31.0 && pnpm --version
 
 WORKDIR /build
 

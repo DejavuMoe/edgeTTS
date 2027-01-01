@@ -29,7 +29,7 @@
 ## 环境准备
 
 - **容器化部署**：Docker Engine 24.0+ 与 Docker Compose v2。
-- **源码与裸机部署**：Node.js 24 LTS 与 pnpm 12.3.4。
+- **源码与裸机部署**：Node.js 24 LTS 与 pnpm 12.31.0。
 - **出站网络**：宿主机必须具备访问微软 Edge TTS 官方节点的出站 HTTPS（TCP 443 端口）网络权限。
 
 容器使用 Bun 1.4.4 运行。源码构建和裸机部署仍使用 Node.js 与 pnpm；Docker 部署无需在宿主机安装 JavaScript 运行时。API 路径、环境变量以及容器的 UID/GID 1000 保持不变。
@@ -177,11 +177,11 @@ docker compose up -d
 
 ### 1. 环境准备
 
-确保已安装 Node.js 24 LTS 与 pnpm 12.3.4：
+确保已安装 Node.js 24 LTS 与 pnpm 12.31.0：
 
 ```bash
 node -v # 应为 v24.x
-pnpm -v # 应为 12.3.4
+pnpm -v # 应为 12.31.0
 ```
 
 ### 2. 获取代码并构建

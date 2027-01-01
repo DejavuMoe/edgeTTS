@@ -29,7 +29,7 @@ Internet (Clients / Browsers / API Consumers)
 ## Prerequisites
 
 - **Container Deployment**: Docker Engine 24.0+ and Docker Compose v2.
-- **Bare-Metal Deployment**: Node.js 24 LTS and pnpm 12.3.4.
+- **Bare-Metal Deployment**: Node.js 24 LTS and pnpm 12.31.0.
 - **Network Egress**: Outbound HTTPS (TCP port 443) connectivity to Microsoft Edge TTS upstream endpoints.
 
 The container runs on Bun 1.4.4. Node.js and pnpm are used for source builds and bare-metal
@@ -179,11 +179,11 @@ For hosts running without container engines:
 
 ### 1. Install Node.js & pnpm
 
-Ensure Node.js 24 LTS and pnpm 12.3.4 are installed:
+Ensure Node.js 24 LTS and pnpm 12.31.0 are installed:
 
 ```bash
 node -v # v24.x
-pnpm -v # 12.3.4
+pnpm -v # 12.31.0
 ```
 
 ### 2. Clone and Build

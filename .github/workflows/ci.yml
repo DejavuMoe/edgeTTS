@@ -53,9 +53,9 @@ jobs:
           node-version: 24.21.0
           package-manager-cache: false
 
-      - name: Install exact pnpm 12.3.4
+      - name: Install exact pnpm 12.31.0
         run: |
-          npm install --global pnpm@12.3.4
+          npm install --global pnpm@12.31.0
           node --version
           pnpm --version
 

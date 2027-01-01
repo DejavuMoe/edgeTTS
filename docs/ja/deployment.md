@@ -29,7 +29,7 @@
 ## 前提条件
 
 - **コンテナデプロイ**: Docker Engine 24.0+ および Docker Compose v2。
-- **ソースビルド / ベアメタル**: Node.js 24 LTS および pnpm 12.3.4。
+- **ソースビルド / ベアメタル**: Node.js 24 LTS および pnpm 12.31.0。
 - **アウトバウンド通信**: Microsoft Edge TTS アップストリームノードへの HTTPS（TCP 443 ポート）外向き接続が必要です。
 
 コンテナは Bun 1.4.4 で実行します。ソースビルドとベアメタルデプロイには引き続き Node.js と pnpm を使用します。Docker デプロイではホストへの JavaScript ランタイムのインストールは不要です。API パス、環境変数、コンテナの UID/GID 1000 は変わりません。
@@ -177,11 +177,11 @@ docker compose up -d
 
 ### 1. Node.js & pnpm の確認
 
-Node.js 24 LTS と pnpm 12.3.4 がインストールされていることを確認します：
+Node.js 24 LTS と pnpm 12.31.0 がインストールされていることを確認します：
 
 ```bash
 node -v # v24.x
-pnpm -v # 12.3.4
+pnpm -v # 12.31.0
 ```
 
 ### 2. ソースのビルド
