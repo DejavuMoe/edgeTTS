@@ -7,6 +7,20 @@ the version being released.
 
 ## [Unreleased]
 
+## [1.0.9] - 2027-01-01
+
+### Security
+
+- Upgrade the upstream WebSocket client `ws` to 8.23.4 to address denial-of-service
+  issues in frame handling and decompression. The client keeps its 1 MiB payload limit
+  and continues to disable compression.
+- Update `glob` to 15.0.20 and `minimatch` to 11.0.31 to fix path exclusion, cache and
+  CPU usage issues. The static server still uses a fixed root and wildcard routing.
+- Update `parse5` to 8.1.1 in the web test suite and `js-yaml` to 4.3.3 in ESLint.
+  Neither package ships in the production image.
+- Pin pnpm 12.31.0 for source builds and CI to fix a path traversal issue in the global
+  virtual store (GHSA-jg5c-8mvg-5wph). Container users can keep their existing settings.
+
 ## [1.0.8] - 2026-12-17
 
 ### Security
@@ -600,7 +614,8 @@ the version being released.
 - First release: an OpenAI-compatible speech API, Edge voice discovery, prosody controls, the
   browser workbench and a container image.
 
-[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.8...HEAD
+[Unreleased]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.9...HEAD
+[1.0.9]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.8...v1.0.9
 [1.0.8]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/DejavuMoe/edgeTTS/compare/v1.0.5...v1.0.6
